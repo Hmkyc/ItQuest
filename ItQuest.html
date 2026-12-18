@@ -50,6 +50,13 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font-family:"Hiragino 
 #tsb{display:flex;flex-direction:column;gap:12px;width:min(78%,300px)}
 #tsb button{font-weight:bold;font-size:1.2rem;font-family:inherit;color:#fff;background:#252560;border:3px solid #fff;border-radius:12px;padding:14px}
 #tsb button:active{background:#5a5ad8}
+#xf{position:fixed;inset:0;z-index:99999;background:rgba(5,8,20,.92);display:flex;align-items:center;justify-content:center}
+#xf .bx{width:min(92vw,420px);background:#0b0b1e;border:3px solid #fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+#xf textarea{width:100%;height:84px;font-size:13px;border-radius:8px;border:2px solid #6c8;background:#fff;color:#000;padding:6px;user-select:text;-webkit-user-select:text;resize:none;word-break:break-all}
+#xf .rw{display:flex;gap:8px;align-items:center}#xf .rw span{font-size:1.6rem}
+#xf button{font-size:1.1rem;padding:10px 14px;border-radius:10px;border:2px solid #fff;background:#252560;color:#fff;font-weight:700;font-family:inherit}
+#xf button.g{background:#2a7;border-color:#2a7;color:#012}
+#ts #tsb button.xb{flex:0 0 22%}
 #pic{display:none;position:absolute;inset:0;z-index:25;background:#000;align-items:center;justify-content:center;border-radius:10px}
 #pic img{width:100%;display:block;image-rendering:pixelated}
 #app.title #pad{display:none}
@@ -4844,15 +4851,27 @@ addEventListener('keydown',e=>{ensureAudio();if(KEYS[e.key]){held.d=KEYS[e.key];
 addEventListener('keyup',e=>{if(KEYS[e.key]&&held.d===KEYS[e.key])held.d=null});
 document.addEventListener('pointerdown',()=>{ensureAudio();if(M.want&&!M.name&&ac)playTrack(M.want)},{capture:true});
 $('mute').addEventListener('click',()=>{ensureAudio();setMute(!muted)});
+/* ===== 引き継ぎ ===== */
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const dec=t=>{t=(t||'').trim();const m=t.match(/[#&?]s=([A-Za-z0-9_\-]+)/);if(m)t=m[1];t=t.replace(/\s+/g,'').replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const o=JSON.parse(decodeURIComponent(escape(atob(t))));if(!o||o.v!==2||!Array.isArray(o.pin)||typeof o.town!=='number')throw 0;return o};
+function xferUI(){const sv=loadSave();const code=sv?location.href.split('#')[0]+'#s='+enc(sv):'';
+ const d=document.createElement('div');d.id='xf';d.innerHTML='<div class="bx"><div class="rw"><span>📤</span><textarea readonly id="xo"></textarea><button class="g" id="xc">📋</button></div><div class="rw"><span>📥</span><textarea id="xi"></textarea><button class="g" id="xg">▶</button></div><button id="xx">✕</button></div>';document.body.appendChild(d);
+ const xo=d.querySelector('#xo'),xi=d.querySelector('#xi');xo.value=code;
+ [xo,xi].forEach(t=>['keydown','keyup','keypress','pointerdown'].forEach(ev=>t.addEventListener(ev,e=>e.stopPropagation())));
+ d.addEventListener('pointerdown',e=>e.stopPropagation());d.addEventListener('click',e=>e.stopPropagation());
+ d.querySelector('#xc').onclick=async()=>{if(!code)return;try{await navigator.clipboard.writeText(code)}catch(e){xo.select();try{document.execCommand('copy')}catch(x){}}d.querySelector('#xc').textContent='✓'};
+ d.querySelector('#xg').onclick=()=>{try{const o=dec(xi.value);localStorage.setItem(SAVEKEY,JSON.stringify(o));try{sessionStorage.setItem('itq-auto','1')}catch(e){}location.href=location.href.split('#')[0]}catch(e){xi.style.borderColor='#e55';xi.value=''}};
+ d.querySelector('#xx').onclick=()=>d.remove()}
 /* ===== はじまり ===== */
 async function boot(){setMute(muted);G=Object.assign(G,{});meterLoop();requestAnimationFrame(frame);
  await ART.ready;loadTown(0);partyHTML();G.party.forEach(p=>p.in=true);ui('title');G.mode='title';
  let auto=false;try{auto=sessionStorage.getItem('itq-auto')==='1';sessionStorage.removeItem('itq-auto')}catch(e){}
+ try{const h=location.hash;if(h.startsWith('#s=')){const o=dec(h);localStorage.setItem(SAVEKEY,JSON.stringify(o));auto=true;history.replaceState(null,'',location.href.split('#')[0])}}catch(e){}
  const sv=loadSave();
  if(auto&&sv){applySave(sv);return}
  await new Promise(res=>{$('ts').onclick=res});$('ts').onclick=null;ensureAudio();playTrack('title');
  const tb=$('tsb');tb.innerHTML='';tb.classList.add('on');
- const r=await new Promise(res=>{["つづきから","はじめから"].forEach(t=>{const b=document.createElement('button');b.textContent=t;if(t==="つづきから"&&!sv){b.disabled=true;b.style.opacity=.35}b.onclick=e=>{e.stopPropagation();ensureAudio();res({t})};tb.appendChild(b)})});
+ const r=await new Promise(res=>{["つづきから","はじめから"].forEach(t=>{const b=document.createElement('button');b.textContent=t;if(t==="つづきから"&&!sv){b.disabled=true;b.style.opacity=.35}b.onclick=e=>{e.stopPropagation();ensureAudio();res({t})};tb.appendChild(b)});const xb=document.createElement('button');xb.className='xb';xb.textContent='🔁';xb.onclick=e=>{e.stopPropagation();xferUI()};tb.appendChild(xb)});
  ensureAudio();
  if(sv&&r.t==="つづきから")applySave(sv);else{clearSave();startNew()}}
 function startNew(){G.party.forEach((p,i)=>{p.in=i===0;p.hp=MAXHP;p.shown=MAXHP;p.down=false});partyHTML();loadTown(0);ui('field');playTrack('town1');toast(TOWNS[0].name);
